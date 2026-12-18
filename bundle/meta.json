@@ -1,0 +1,39 @@
+{
+ "heatmort_version": "0.4.2",
+ "created": "2026-12-18 13:18",
+ "live_year": 2027,
+ "train_years": [
+  2015,
+  2016,
+  2017,
+  2018,
+  2019,
+  2023,
+  2024,
+  2025,
+  2026
+ ],
+ "lag_max": 21,
+ "max_lead": 10,
+ "n_draws": 100,
+ "provinces": [
+  1,
+  20,
+  48
+ ],
+ "grid": {
+  "x0": -15.0,
+  "dx": 0.05,
+  "n": 1301
+ },
+ "opendata_box": {
+  "n": 44.0,
+  "w": -18.5,
+  "s": 27.5,
+  "e": 4.5
+ },
+ "ratio_window": 28,
+ "synthetic": false,
+ "table_max_error": 2.6259202188239072e-06,
+ "panel_last_date": "2026-10-01"
+}
