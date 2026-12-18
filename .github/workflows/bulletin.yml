@@ -1,0 +1,57 @@
+name: Daily bulletin
+
+on:
+  schedule:
+    - cron: "40 8 * 5-9 *"        # 08:40 UTC (10:40 in Madrid) every day, May to September
+  workflow_dispatch:
+    inputs:
+      replay:
+        description: "Test with archived data: a date in bundle/replay, e.g. 2026-06-18 (leave empty for the live bulletin)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bulletin
+  cancel-in-progress: false
+
+jobs:
+  bulletin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install
+        run: pip install -r requirements.txt
+
+      - name: Make the bulletin
+        env:
+          REPLAY: ${{ github.event.inputs.replay }}
+        run: |
+          if [ -n "$REPLAY" ]; then
+            python -m bulletin.run --replay "$REPLAY"
+          else
+            python -m bulletin.run
+          fi
+
+      - name: Publish
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs
+          if [ -d state ]; then git add state; fi
+          if git diff --cached --quiet; then
+            echo "nothing to publish"
+          else
+            git commit -m "Bulletin $(date -u +%F)"
+            git pull --rebase
+            git push
+          fi
