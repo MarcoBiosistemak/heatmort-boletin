@@ -7,6 +7,8 @@ model was evaluated: leads >= 1, local civil days of the province, days with at 
 from __future__ import annotations
 
 import logging
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -15,6 +17,8 @@ import pandas as pd
 log = logging.getLogger("bulletin.ens")
 PARAMS = {"2t": "t2m", "mx2t3": "tmax3", "mx2t6": "tmax6"}
 LAST_3H = 144
+PARTS = 4                                # simultaneous downloads
+WAIT = 60                                # seconds without an answer before a web request is given up
 
 
 def steps_for(max_lead: int) -> list[int]:
@@ -27,35 +31,53 @@ def requests_for(max_lead: int) -> dict[str, list[int]]:
     return {"2t": s, "mx2t3": list(range(21, min(s[-1], LAST_3H) + 1, 3)), "mx2t6": [x for x in s if x > LAST_3H]}
 
 
+def _client(src: str, tries: int, wait: int):
+    """Download client that gives up: the package's own defaults are 500 attempts two minutes apart and no time limit."""
+    import requests
+    from ecmwf.opendata import Client
+
+    if not getattr(requests.Session, "_bulletin_limit", False):         # no web request may wait for more than a minute
+        original = requests.Session.request
+
+        def request(self, method, url, **k):
+            if k.get("timeout") is None:
+                k["timeout"] = WAIT
+            return original(self, method, url, **k)
+        requests.Session.request, requests.Session._bulletin_limit = request, True
+    return Client(source=src, model="ifs", resol="0p25", maximum_retries=tries, retry_after=wait, use_server_retry_after=False)
+
+
 def download(date: pd.Timestamp | None, folder: Path, max_lead: int, sources=("azure", "aws", "ecmwf"),
              members: str = "pf") -> tuple[pd.Timestamp, list[Path]]:
     """Retrieve the 00 UTC ensemble (latest available if ``date`` is None). Returns (run date, GRIB files)."""
-    from ecmwf.opendata import Client
-
     folder.mkdir(parents=True, exist_ok=True)
     steps = steps_for(max_lead)
+    types = [t for t in ("pf", "cf") if t in members.split(",") or members == "all"] or ["pf"]
     last_err = None
     for src in sources:
         try:
-            c = Client(source=src, model="ifs", resol="0p25", maximum_retries=3, retry_after=30)
             run = pd.Timestamp(date) if date is not None else pd.Timestamp(
-                c.latest(time=0, stream="enfo", type="pf", step=max(steps), param="2t"))
+                _client(src, 3, 20).latest(time=0, stream="enfo", type="pf", step=max(steps), param="2t"))
             run = run.normalize()
-            files = []
-            for typ in [t for t in ("pf", "cf") if t in members.split(",") or members == "all"] or ["pf"]:
-                for prm, st in requests_for(max_lead).items():
-                    if not st:
-                        continue
-                    f = folder / f"ens_{run:%Y%m%d}_{typ}_{prm}.grib2"
-                    log.info("downloading %s %s %s from %s (%d steps)", run.date(), typ, prm, src, len(st))
-                    try:
-                        c.retrieve(date=run.strftime("%Y-%m-%d"), time=0, stream="enfo", type=typ, step=st, param=prm,
-                                   target=str(f))
-                        files.append(f)
-                    except Exception as e:  # noqa: BLE001
-                        if prm == "2t":
-                            raise
-                        log.warning("%s not available from %s (%s): maximum temperature incomplete", prm, src, e)
+            jobs = [(typ, prm, k, st[k::PARTS]) for typ in types for prm, st in requests_for(max_lead).items() for k in range(PARTS) if st[k::PARTS]]
+            log.info("downloading %s from %s: %d parts", run.date(), src, len(jobs))
+
+            def one(job):
+                typ, prm, k, st = job
+                f = folder / f"ens_{run:%Y%m%d}_{src}_{typ}_{k}_{prm}.grib2"
+                t0 = time.time()
+                try:
+                    _client(src, 4, 20).retrieve(date=run.strftime("%Y-%m-%d"), time=0, stream="enfo", type=typ, step=st, param=prm, target=str(f))
+                except Exception as e:  # noqa: BLE001
+                    if prm == "2t":
+                        raise
+                    log.warning("%s not available from %s (%s): maximum temperature incomplete", prm, src, e)
+                    f.unlink(missing_ok=True)
+                    return None
+                log.info("  %s %s part %d of %d: %.0f s", typ, prm, k + 1, PARTS, time.time() - t0)
+                return f
+            with ThreadPoolExecutor(PARTS) as pool:
+                files = [f for f in pool.map(one, jobs) if f is not None]
             return run, files
         except Exception as e:  # noqa: BLE001
             last_err = e
@@ -63,41 +85,50 @@ def download(date: pd.Timestamp | None, folder: Path, max_lead: int, sources=("a
     raise RuntimeError(f"could not download the ECMWF ensemble from any source: {last_err}")
 
 
-def backfill(dates: list[pd.Timestamp], folder: Path, bundle, sources=("aws", "azure", "google"), max_failures: int = 5) -> pd.DataFrame:
+def backfill(dates: list[pd.Timestamp], folder: Path, bundle, sources=("aws", "google", "azure"), max_failures: int = 4,
+             budget_s: float = 480) -> pd.DataFrame:
     """Daily mean temperature of past days without data (prov, date, tmean, tmax, lead 0), from the first hours (0, 6, 12 and
-    18 UTC) of each day's own 00 UTC forecast, kept in the public cloud archives. Days that cannot be read are left out."""
-    from ecmwf.opendata import Client
-
+    18 UTC) of each day's own 00 UTC forecast, kept in the public cloud archives. The most recent days go first. Days that cannot
+    be read are left out, and the search stops after ``budget_s`` seconds: the next bulletin looks for the rest."""
     folder.mkdir(parents=True, exist_ok=True)
-    out, failures = [], 0
-    for d in sorted(pd.Timestamp(x).normalize() for x in dates):
+    out, failures, t0 = [], 0, time.time()
+    order = [(s, st, ty) for st, ty in (("oper", "fc"), ("enfo", "cf")) for s in sources]
+    for n, d in enumerate(sorted((pd.Timestamp(x).normalize() for x in dates), reverse=True)):
         got = None
-        for src in sources:
-            for stream, typ in (("oper", "fc"), ("enfo", "cf")):
-                f = folder / f"past_{d:%Y%m%d}_{src}_{stream}_2t.grib2"
-                try:
-                    Client(source=src, model="ifs", resol="0p25").retrieve(date=d.strftime("%Y-%m-%d"), time=0, stream=stream, type=typ,
-                                                                           step=[0, 6, 12, 18], param="2t", target=str(f))
-                    r = read([f], bundle)
-                    r = r.groupby("prov")["value"].agg(["mean", "size"])
-                    r = r[r["size"] >= 3]
-                    if len(r):
-                        got = pd.DataFrame({"prov": r.index.astype(int), "date": d, "tmean": r["mean"].to_numpy() - 273.15})
-                        break
-                except Exception as e:  # noqa: BLE001
-                    log.debug("past day %s, %s %s: %s", d.date(), src, stream, e)
-                finally:
-                    f.unlink(missing_ok=True)
-            if got is not None:
+        for way in list(order):
+            if time.time() - t0 > budget_s:
                 break
+            src, stream, typ = way
+            f = folder / f"past_{d:%Y%m%d}_{src}_{stream}_2t.grib2"
+            try:
+                _client(src, 2, 3).retrieve(date=d.strftime("%Y-%m-%d"), time=0, stream=stream, type=typ, step=[0, 6, 12, 18], param="2t",
+                                            target=str(f))
+                r = read([f], bundle).groupby("prov")["value"].agg(["mean", "size"])
+                r = r[r["size"] >= 3]
+                if len(r):
+                    got = pd.DataFrame({"prov": r.index.astype(int), "date": d, "tmean": r["mean"].to_numpy() - 273.15})
+                    order.remove(way)                           # the way that worked goes first for the next day
+                    order.insert(0, way)
+                    break
+            except Exception as e:  # noqa: BLE001
+                log.info("past day %s, %s %s: %s", d.date(), src, stream, str(e)[:120])
+            finally:
+                f.unlink(missing_ok=True)
+        if time.time() - t0 > budget_s:
+            log.warning("past temperatures: time limit reached; the next bulletin will look for the rest")
+            if got is not None:
+                out.append(got)
+            break
         if got is None:
             failures += 1
-            log.warning("past day %s: no temperature found", d.date())
-            if failures >= max_failures and not out:
-                log.warning("past temperatures: giving up after %d days", failures)
+            if failures >= max_failures:
+                log.warning("past temperatures: stopping after %d days in a row without data", failures)
                 break
             continue
+        failures = 0
         out.append(got)
+        if (n + 1) % 10 == 0:
+            log.info("past temperatures: %d of %d days, %.0f s", n + 1, len(dates), time.time() - t0)
     if not out:
         return pd.DataFrame(columns=["prov", "date", "tmean", "tmax", "lead"])
     e = pd.concat(out, ignore_index=True)
