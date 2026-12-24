@@ -16,25 +16,28 @@ h2{font-size:19px;margin:0 0 8px}h3{font-size:14px;margin:14px 0 6px;color:#444}
 table{border-collapse:collapse;width:100%;font-size:12.5px}td,th{padding:3px 5px;border-bottom:1px solid #eee;text-align:center}
 th{background:#f4f3ef;font-weight:600}td.l,th.l{text-align:left}.p1{background:#fde9b8}.p2{background:#f8b98c}.p3{background:#e46b4a;color:#fff}
 .status{font-size:12px;color:#6b6a66}.tw{overflow-x:auto}footer{font-size:12px;color:#6b6a66;max-width:1040px;margin:0 auto;padding:0 18px 30px}
-</style></head><body><header><h1>Boletín experimental de mortalidad por calor</h1><nav><a href='index.html'>←</a><a href='about.en.html'>English</a></nav></header><main><div class='card'>
-<h2>Qué es</h2><p>Cada mañana de mayo a septiembre, este boletín combina la predicción por conjuntos del Centro Europeo (ECMWF, 50
+</style></head><body><header><h1>Boletín experimental de temperatura y mortalidad</h1><nav><a href='index.html'>←</a><a href='about.en.html'>English</a></nav></header><main><div class='card'>
+<h2>Qué es</h2><p>Cada mañana, este boletín combina la predicción por conjuntos del Centro Europeo (ECMWF, 50
 escenarios meteorológicos) con un modelo estadístico de la relación entre temperatura y mortalidad diaria en cada provincia (modelo
 de retardos distribuidos no lineal en dos etapas, ajustado con las defunciones de MoMo de 2015, 2016, 2017, 2018, 2019, 2023, 2024, 2025, 2026). Para cada uno de los próximos 10
 días da: la temperatura máxima prevista donde vive la población, el número previsto de defunciones (todas las causas) frente al
 esperado por MoMo, y la <b>probabilidad de un día de alta mortalidad</b>.</p>
 <h2>Cómo leer la probabilidad</h2><p>Un <b>día de alta mortalidad</b> es aquel cuyo exceso de defunciones sobre lo esperado está en el
-cuarto superior de los días de verano de 2015–2019. Por definición, en un verano normal lo es aproximadamente 1 de cada 4–5 días
-(probabilidad habitual 20–25%). Un 50% significa el doble de lo habitual; un 70%, unas tres veces.</p>
+cuarto superior de los días de 2015–2019 de la misma época del año. Por definición, lo es aproximadamente 1 de cada 4–5 días; la
+probabilidad habitual en cada época aparece junto al título. Un 50% significa más o menos el doble de lo habitual.</p>
 <h2>¿Funciona?</h2><p>Se evaluó con predicciones archivadas de los veranos 2023–2026, emitidas 1–3 días antes, en las tres provincias
 vascas (área bajo la curva ROC 0.66 (0.64); entre paréntesis, la climatología). Cuando el boletín dio una probabilidad dada, ¿con qué frecuencia
 ocurrió un día de alta mortalidad?</p>
-<table><tr><th>Probabilidad dada</th><th>Predicciones</th><th>Media</th><th>Frecuencia observada (IC 95%)</th></tr><tr><td>0–2%</td><td>7</td><td>1%</td><td>0% (0–41%)</td></tr><tr><td>2–5%</td><td>39</td><td>4%</td><td>8% (2–21%)</td></tr><tr><td>5–10%</td><td>152</td><td>8%</td><td>12% (7–18%)</td></tr><tr><td>10–15%</td><td>180</td><td>12%</td><td>12% (8–18%)</td></tr><tr><td>15–20%</td><td>199</td><td>17%</td><td>21% (15–27%)</td></tr><tr><td>20–30%</td><td>304</td><td>24%</td><td>25% (20–30%)</td></tr><tr><td>30–40%</td><td>127</td><td>34%</td><td>30% (22–39%)</td></tr><tr><td>40–60%</td><td>119</td><td>49%</td><td>34% (26–44%)</td></tr><tr><td>60–100%</td><td>28</td><td>68%</td><td>68% (48–84%)</td></tr></table>
-<p>Las probabilidades de 60% o más son poco frecuentes y han acertado en torno a dos de cada tres veces. El boletín acierta mejor la
-ventana de riesgo que el día exacto, y tiende a infraestimar la magnitud de las olas de calor más intensas.</p>
+<table><tr><th>Probabilidad dada</th><th>Predicciones</th><th>Media</th><th>Frecuencia observada (IC 95%)</th></tr><tr><td>0–10%</td><td>56</td><td>8%</td><td>5% (0–12%)</td></tr><tr><td>10–20%</td><td>424</td><td>16%</td><td>14% (10–19%)</td></tr><tr><td>20–30%</td><td>454</td><td>24%</td><td>26% (21–30%)</td></tr><tr><td>30–40%</td><td>140</td><td>34%</td><td>27% (22–33%)</td></tr><tr><td>40% +</td><td>81</td><td>46%</td><td>51% (34–63%)</td></tr></table>
+<p>Las probabilidades del modelo eran demasiado extremas; las que se muestran están corregidas con esos veranos (en la tabla, cada verano
+se corrigió con los otros tres). De junio a septiembre, el boletín acierta mejor la ventana de riesgo que el día exacto, y tiende a
+infraestimar la magnitud de las olas de calor más intensas.</p>
+<p><b>Fuera de esos meses no se ha evaluado con pronósticos.</b> El modelo está ajustado con todos los días del año e incluye el efecto
+del frío, pero no la gripe ni otras epidemias de invierno; el nivel reciente de mortalidad lo recoge solo en parte.</p>
 <h2>Zonas de aviso</h2><p>Para cada zona de aviso de AEMET se muestra la probabilidad de superar el umbral oficial del Plan Nacional y un
 umbral de <b>prealerta</b>: la temperatura máxima de la zona a partir de la cual el riesgo de muerte de la provincia es un 20% mayor
 que en un día de temperatura óptima (estimado con 2015–2019 y comprobado con 2023–2026).</p>
 <h2>Limitaciones</h2><p>Es un prototipo de investigación: no sustituye a los avisos oficiales. Las defunciones recientes de MoMo son
-provisionales; la temperatura de los últimos días se estima con la propia predicción. El modelo no incluye epidemias, contaminación
-ni cambios en los servicios.</p>
+provisionales; la temperatura de los últimos días se estima con las primeras horas de cada predicción. El modelo no incluye epidemias,
+contaminación ni cambios en los servicios. El número de defunciones asociadas al frío es menos seguro que el del calor.</p>
 <h2>Fuentes y licencias</h2><p>Datos: ECMWF Open Data (CC-BY-4.0); defunciones y esperadas: MoMo, Instituto de Salud Carlos III; temperatura y población: Copernicus ERA5-Land, Eurostat Censo 2021; zonas: AEMET, Ministerio de Sanidad. Modelo y elaboración: Biosistemak. Contiene datos modificados de ECMWF.</p></div></main></body></html>

@@ -16,24 +16,28 @@ h2{font-size:19px;margin:0 0 8px}h3{font-size:14px;margin:14px 0 6px;color:#444}
 table{border-collapse:collapse;width:100%;font-size:12.5px}td,th{padding:3px 5px;border-bottom:1px solid #eee;text-align:center}
 th{background:#f4f3ef;font-weight:600}td.l,th.l{text-align:left}.p1{background:#fde9b8}.p2{background:#f8b98c}.p3{background:#e46b4a;color:#fff}
 .status{font-size:12px;color:#6b6a66}.tw{overflow-x:auto}footer{font-size:12px;color:#6b6a66;max-width:1040px;margin:0 auto;padding:0 18px 30px}
-</style></head><body><header><h1>Experimental heat-mortality bulletin</h1><nav><a href='en.html'>←</a><a href='about.html'>Español</a></nav></header><main><div class='card'>
-<h2>What this is</h2><p>Every morning from May to September this bulletin combines the European Centre's ensemble forecast (ECMWF,
+</style></head><body><header><h1>Experimental bulletin of temperature and mortality</h1><nav><a href='en.html'>←</a><a href='about.html'>Español</a></nav></header><main><div class='card'>
+<h2>What this is</h2><p>Every morning this bulletin combines the European Centre's ensemble forecast (ECMWF,
 50 weather scenarios) with a statistical model of the relationship between temperature and daily mortality in each province (two-stage
 distributed lag non-linear model, fitted to MoMo deaths of 2015, 2016, 2017, 2018, 2019, 2023, 2024, 2025, 2026). For each of the next 10 days it gives the forecast maximum
 temperature where people live, the predicted number of deaths (all causes) against MoMo's expected number, and the
 <b>probability of a high-mortality day</b>.</p>
 <h2>How to read the probability</h2><p>A <b>high-mortality day</b> is a day whose excess deaths over the expected number are in the top
-quarter of 2015–2019 summer days. By definition about one summer day in four or five qualifies (usual probability 20–25%). A 50%
-means twice the usual rate; 70%, about three times.</p>
+quarter of the days of 2015–2019 at the same time of the year. By definition about one day in four or five qualifies; the usual
+probability is shown beside the title. A 50% means about twice the usual rate.</p>
 <h2>Does it work?</h2><p>It was evaluated on archived forecasts for the summers of 2023–2026, issued 1–3 days ahead, in the three
 Basque provinces (area under the ROC curve 0.66 (0.64); climatology in brackets). When the bulletin gave a probability, how often did a
 high-mortality day follow?</p>
-<table><tr><th>Probability given</th><th>Forecasts</th><th>Mean</th><th>Observed frequency (95% CI)</th></tr><tr><td>0–2%</td><td>7</td><td>1%</td><td>0% (0–41%)</td></tr><tr><td>2–5%</td><td>39</td><td>4%</td><td>8% (2–21%)</td></tr><tr><td>5–10%</td><td>152</td><td>8%</td><td>12% (7–18%)</td></tr><tr><td>10–15%</td><td>180</td><td>12%</td><td>12% (8–18%)</td></tr><tr><td>15–20%</td><td>199</td><td>17%</td><td>21% (15–27%)</td></tr><tr><td>20–30%</td><td>304</td><td>24%</td><td>25% (20–30%)</td></tr><tr><td>30–40%</td><td>127</td><td>34%</td><td>30% (22–39%)</td></tr><tr><td>40–60%</td><td>119</td><td>49%</td><td>34% (26–44%)</td></tr><tr><td>60–100%</td><td>28</td><td>68%</td><td>68% (48–84%)</td></tr></table>
-<p>Probabilities of 60% or more are rare and were right about two times in three. The bulletin locates the window of risk better than
-the exact day, and tends to underestimate the size of the most intense heat waves.</p>
+<table><tr><th>Probability given</th><th>Forecasts</th><th>Mean</th><th>Observed frequency (95% CI)</th></tr><tr><td>0–10%</td><td>56</td><td>8%</td><td>5% (0–12%)</td></tr><tr><td>10–20%</td><td>424</td><td>16%</td><td>14% (10–19%)</td></tr><tr><td>20–30%</td><td>454</td><td>24%</td><td>26% (21–30%)</td></tr><tr><td>30–40%</td><td>140</td><td>34%</td><td>27% (22–33%)</td></tr><tr><td>40% +</td><td>81</td><td>46%</td><td>51% (34–63%)</td></tr></table>
+<p>The model's own probabilities were too extreme; those shown are corrected with these summers (in the table, each summer was corrected
+with the other three). From June to September, the bulletin locates the window of risk better than the exact day, and tends to underestimate
+the size of the most intense heat waves.</p>
+<p><b>Outside those months it has not been evaluated with weather forecasts.</b> The model is fitted to every day of the year and includes
+the effect of cold, but not influenza or other winter epidemics; the recent level of mortality only partly reflects them.</p>
 <h2>Alert zones</h2><p>For each AEMET alert zone the bulletin gives the probability of exceeding the official threshold of the national
 plan and a <b>pre-alert</b> threshold: the zone maximum temperature from which the province's risk of death is 20% higher than on a day
 at the optimum temperature (chosen on 2015–2019, tested on 2023–2026).</p>
 <h2>Limitations</h2><p>A research prototype; it does not replace official warnings. Recent MoMo deaths are provisional; the temperature
-of the last days is estimated from the forecast itself. The model does not include epidemics, pollution or changes in services.</p>
+of the last days is estimated from the first hours of each forecast. The model does not include epidemics, pollution or changes in
+services. The number of deaths associated with cold is less certain than the number associated with heat.</p>
 <h2>Sources and licences</h2><p>Data: ECMWF Open Data (CC-BY-4.0); deaths and expected deaths: MoMo, Instituto de Salud Carlos III; temperature and population: Copernicus ERA5-Land, Eurostat Census 2021; zones: AEMET, Ministerio de Sanidad. Model and production: Biosistemak. Contains modified ECMWF data.</p></div></main></body></html>
