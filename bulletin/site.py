@@ -10,22 +10,23 @@ import pandas as pd
 
 T = {
     "es": {
-        "title": "Boletín experimental de mortalidad por calor", "sub": "País Vasco y provincias seleccionadas · predicción a 10 días",
+        "title": "Boletín experimental de temperatura y mortalidad", "sub": "País Vasco y provincias seleccionadas · predicción a 10 días",
         "issued": "Emitido", "weather": "Predicción meteorológica: ECMWF ENS (00 UTC)", "other": "English",
         "other_href": "en.html", "about": "Qué es y cómo leerlo", "about_href": "about.html", "archive": "Archivo",
         "archive_href": "archive.html", "data": "Datos (CSV)",
         "warn": "Prototipo de investigación. <b>No es un aviso oficial.</b> Para avisos y recomendaciones consulte "
                 "<a href='https://www.euskalmet.euskadi.eus'>Euskalmet</a>, <a href='https://www.aemet.es'>AEMET</a> y "
                 "<a href='https://www.euskadi.eus'>Gobierno Vasco</a>.",
-        "phigh": "Probabilidad de un día de alta mortalidad", "usual": "habitual en verano",
+        "phigh": "Probabilidad de un día de alta mortalidad", "usual": "lo habitual en esta época",
         "levels": ["habitual", "elevada", "alta", "muy alta"],
-        "deaths": "Defunciones diarias previstas (todas las causas)", "pred": "previstas (90%)", "exp": "esperadas (MoMo)",
-        "obs": "observadas", "tmax": "Temperatura máxima donde vive la población (°C)",
+        "deaths": "Defunciones diarias previstas (todas las causas)", "pred": "previstas (banda: 80%)", "exp": "esperadas (MoMo)",
+        "obs": "observadas", "tmax": "Temperatura máxima donde vive la población (°C)", "tmean": "Temperatura media del día donde vive la población (°C)",
         "zones": "Zonas de aviso: probabilidad de superar cada umbral de temperatura máxima",
         "zone": "Zona", "fc": "T. máx. prevista", "official": "Umbral oficial", "prealert": "Prealerta (riesgo ×1,2)",
-        "alert": "Alerta (riesgo ×1,4)", "an": "Defunciones atribuibles al calor (mediana)",
+        "alert": "Alerta (riesgo ×1,4)", "an": "Defunciones asociadas al calor (mediana)",
+        "cold": "Defunciones asociadas al frío (mediana; estimación menos segura, probablemente alta)",
         "status": "Estado de los datos", "ratio": "nivel reciente de mortalidad (obs./prev.)", "filled": "días de temperatura reciente estimados",
-        "last_t": "última temperatura", "last_d": "últimas defunciones", "season": "Fuera de la temporada de calor (mayo-septiembre): la probabilidad de alta mortalidad está calibrada para el verano.",
+        "last_t": "última temperatura", "last_d": "últimas defunciones", "season": "Las predicciones se han evaluado con pronósticos archivados solo de junio a septiembre. El resto del año el boletín está sin evaluar: el modelo incluye el efecto del frío, pero no la gripe ni otras epidemias de invierno.",
         "demo": "Reproducción con datos archivados (prueba): las defunciones observadas se muestran para comparar.",
         "credits": "Datos: ECMWF Open Data (CC-BY-4.0); defunciones y esperadas: MoMo, Instituto de Salud Carlos III; "
                    "temperatura y población: Copernicus ERA5-Land, Eurostat Censo 2021; zonas: AEMET, Ministerio de Sanidad. "
@@ -33,22 +34,23 @@ T = {
         "dow": ["lu", "ma", "mi", "ju", "vi", "sá", "do"],
     },
     "en": {
-        "title": "Experimental heat-mortality bulletin", "sub": "Basque Country and selected provinces · 10-day forecast",
+        "title": "Experimental bulletin of temperature and mortality", "sub": "Basque Country and selected provinces · 10-day forecast",
         "issued": "Issued", "weather": "Weather forecast: ECMWF ENS (00 UTC)", "other": "Español", "other_href": "index.html",
         "about": "What this is and how to read it", "about_href": "about.en.html", "archive": "Archive",
         "archive_href": "archive.html", "data": "Data (CSV)",
         "warn": "Research prototype. <b>Not an official warning.</b> For warnings and advice see "
                 "<a href='https://www.euskalmet.euskadi.eus'>Euskalmet</a>, <a href='https://www.aemet.es'>AEMET</a> and "
                 "<a href='https://www.euskadi.eus'>Basque Government</a>.",
-        "phigh": "Probability of a high-mortality day", "usual": "usual in summer",
+        "phigh": "Probability of a high-mortality day", "usual": "usual at this time of the year",
         "levels": ["usual", "raised", "high", "very high"],
-        "deaths": "Predicted daily deaths (all causes)", "pred": "predicted (90%)", "exp": "expected (MoMo)", "obs": "observed",
-        "tmax": "Maximum temperature where people live (°C)",
+        "deaths": "Predicted daily deaths (all causes)", "pred": "predicted (band: 80%)", "exp": "expected (MoMo)", "obs": "observed",
+        "tmax": "Maximum temperature where people live (°C)", "tmean": "Mean temperature of the day where people live (°C)",
         "zones": "Alert zones: probability of exceeding each maximum-temperature threshold",
         "zone": "Zone", "fc": "Forecast max.", "official": "Official threshold", "prealert": "Pre-alert (risk ×1.2)",
-        "alert": "Alert (risk ×1.4)", "an": "Heat-attributable deaths (median)",
+        "alert": "Alert (risk ×1.4)", "an": "Deaths associated with heat (median)",
+        "cold": "Deaths associated with cold (median; a less certain estimate, probably too high)",
         "status": "Data status", "ratio": "recent mortality level (obs./pred.)", "filled": "recent temperature days estimated",
-        "last_t": "last temperature", "last_d": "last deaths", "season": "Outside the heat season (May-September): the high-mortality probability is calibrated for summer.",
+        "last_t": "last temperature", "last_d": "last deaths", "season": "The forecasts were evaluated with archived weather forecasts for June to September only. For the rest of the year the bulletin has not been evaluated: the model includes the effect of cold, but not influenza or other winter epidemics.",
         "demo": "Replay with archived data (test): observed deaths are shown for comparison.",
         "credits": "Data: ECMWF Open Data (CC-BY-4.0); deaths and expected deaths: MoMo, Instituto de Salud Carlos III; "
                    "temperature and population: Copernicus ERA5-Land, Eurostat Census 2021; zones: AEMET, Ministerio de Sanidad. "
@@ -102,7 +104,7 @@ def _svg_band(dates, lo, mid, hi, color, extra=None, ylab="", w=480, h=190) -> s
     s = [f"<svg viewBox='0 0 {w} {h}' width='100%' role='img' aria-label='{html.escape(ylab)}'>"]
     for t in np.linspace(y0, y1, 5)[1:-1]:
         s.append(f"<line x1='{L}' x2='{w - R}' y1='{Y(t):.1f}' y2='{Y(t):.1f}' stroke='#eee'/>"
-                 f"<text x='{L - 4}' y='{Y(t) + 4:.1f}' font-size='10' text-anchor='end' fill='#777'>{t:.0f}</text>")
+                 f"<text x='{L - 4}' y='{Y(t) + 4:.1f}' font-size='10' text-anchor='end' fill='#777'>{t:.{1 if y1 - y0 < 6 else 0}f}</text>")
     pts = " ".join(f"{X(i):.1f},{Y(v):.1f}" for i, v in enumerate(hi)) + " " + " ".join(
         f"{X(i):.1f},{Y(v):.1f}" for i, v in reversed(list(enumerate(lo))))
     s.append(f"<polygon points='{pts}' fill='{color}' opacity='0.22'/>")
@@ -139,15 +141,18 @@ def page(b: pd.DataFrame, z: pd.DataFrame, info: dict, lang: str, base_rate: dic
            f"<div class='warn'>{t['warn']}</div>"]
     if demo:
         out.append(f"<div class='info'>{t['demo']}</div>")
-    if origin.month not in (5, 6, 7, 8, 9):
+    if not set(pd.to_datetime(b["date"]).dt.month) <= {6, 7, 8, 9}:
         out.append(f"<div class='info'>{t['season']}</div>")
     for p, g in b.groupby("prov", sort=False):
         g = g.sort_values("lead")
-        br = base_rate.get(int(p), 0.22)
+        usual = g["p_usual"].to_numpy(float) if "p_usual" in g else np.full(len(g), np.nan)
+        usual = np.where(np.isfinite(usual), usual, base_rate.get(int(p), 0.22))
+        br = float(usual.mean())
+        summer = bool(set(pd.to_datetime(g["date"]).dt.month) & {5, 6, 7, 8, 9})
         out.append(f"<section class='card'><h2>{html.escape(str(g['province'].iloc[0]))}</h2>")
         out.append(f"<h3>{t['phigh']} <span class='status'>({t['usual']}: {100 * br:.0f}%)</span></h3><div class='strip'>")
-        for r in g.itertuples():
-            lv = level(r.p_high, br)
+        for r, u in zip(g.itertuples(), usual):
+            lv = level(r.p_high, u)
             out.append(f"<div class='day lv{lv}'>{t['dow'][r.date.dayofweek]} {r.date:%d/%m}<b>{100 * r.p_high:.0f}%</b>{t['levels'][lv]}</div>")
         out.append("</div><div class='legend'>" + "".join(
             f"<span class='lv{i}'>{t['levels'][i]}</span>" for i in range(4)) + "</div>")
@@ -155,11 +160,16 @@ def page(b: pd.DataFrame, z: pd.DataFrame, info: dict, lang: str, base_rate: dic
         dch = _svg_band(dates, g["deaths_p10"].to_numpy(), g["deaths_mean"].to_numpy(), g["deaths_p90"].to_numpy(), "#2a78d6",
                         [(g["expected"].to_numpy(), "dash")] + ([(g["deaths_obs"].to_numpy(), "dots")] if g["deaths_obs"].notna().any() else []),
                         t["deaths"])
-        tch = _svg_band(dates, g["tmax_p10"].to_numpy(), g["tmax_med"].to_numpy(), g["tmax_p90"].to_numpy(), "#eb6834", None, t["tmax"])
+        tv, tc = ("tmax", "#eb6834") if summer or "tmean_p10" not in g else ("tmean", "#1a7f8e")     # cold acts through the mean of the day
+        tch = _svg_band(dates, g[f"{tv}_p10"].to_numpy(), g[f"{tv}_med"].to_numpy(), g[f"{tv}_p90"].to_numpy(), tc, None, t[tv])
         leg = f"<div class='legend'>— {t['pred']} · - - {t['exp']}" + (f" · ● {t['obs']}" if g["deaths_obs"].notna().any() else "") + "</div>"
-        out.append(f"<div class='charts'><div><h3>{t['deaths']}</h3>{dch}{leg}</div><div><h3>{t['tmax']}</h3>{tch}</div></div>")
-        out.append(f"<div class='status'>{t['an']}: " + ", ".join(f"{r.date:%d/%m} {r.heat_an_med:.1f}" for r in g.itertuples()) + "</div>")
+        out.append(f"<div class='charts'><div><h3>{t['deaths']}</h3>{dch}{leg}</div><div><h3>{t[tv]}</h3>{tch}</div></div>")
+        for col, lab in (("heat_an_med", "an"), ("cold_an_med", "cold")):
+            if col in g and (g[col] >= 0.05).any():
+                out.append(f"<div class='status'>{t[lab]}: " + ", ".join(f"{r.date:%d/%m} {getattr(r, col):.1f}" for r in g.itertuples()) + "</div>")
         zz = z[z["prov"] == p] if len(z) else pd.DataFrame()
+        if len(zz) and not summer and not (zz[[c for c in ("p_official", "p_prealert") if c in zz]].max().max() >= 0.05):
+            zz = pd.DataFrame()                                 # heat thresholds: only shown when they can be reached
         if len(zz):
             out.append(f"<h3>{t['zones']}</h3><div class='tw'><table><tr><th class='l'>{t['zone']}</th><th class='l'></th>" +
                        "".join(f"<th>{d:%d/%m}</th>" for d in dates) + "</tr>")
@@ -190,6 +200,11 @@ def about(bundle, lang: str) -> str:
         for x in r.itertuples():
             rows += (f"<tr><td>{100 * x.bin_lo:.0f}–{100 * x.bin_hi:.0f}%</td><td>{x.n}</td><td>{100 * x.p_mean:.0f}%</td>"
                      f"<td>{100 * x.obs_freq:.0f}% ({100 * x.obs_lo:.0f}–{100 * x.obs_hi:.0f}%)</td></tr>")
+    cal = bundle.calibration.get("reliability_basque_1_3", [])
+    if cal:                                                     # the corrected probabilities, the ones shown
+        rows = "".join(f"<tr><td>{100 * x['bin_lo']:.0f}{'–%d%%' % round(100 * x['bin_hi']) if x['bin_hi'] < 1 else '% +'}</td><td>{x['n']}</td>"
+                       f"<td>{100 * x['p_mean']:.0f}%</td><td>{100 * x['obs_freq']:.0f}% ({100 * x['obs_lo']:.0f}–{100 * x['obs_hi']:.0f}%)</td></tr>"
+                       for x in cal)
     sc = pd.DataFrame(ev.get("scores", []))
     auc = ""
     if len(sc):
@@ -199,48 +214,55 @@ def about(bundle, lang: str) -> str:
     years = ", ".join(map(str, bundle.meta.get("train_years", [])))
     if lang == "es":
         body = f"""
-<h2>Qué es</h2><p>Cada mañana de mayo a septiembre, este boletín combina la predicción por conjuntos del Centro Europeo (ECMWF, 50
+<h2>Qué es</h2><p>Cada mañana, este boletín combina la predicción por conjuntos del Centro Europeo (ECMWF, 50
 escenarios meteorológicos) con un modelo estadístico de la relación entre temperatura y mortalidad diaria en cada provincia (modelo
 de retardos distribuidos no lineal en dos etapas, ajustado con las defunciones de MoMo de {years}). Para cada uno de los próximos 10
 días da: la temperatura máxima prevista donde vive la población, el número previsto de defunciones (todas las causas) frente al
 esperado por MoMo, y la <b>probabilidad de un día de alta mortalidad</b>.</p>
 <h2>Cómo leer la probabilidad</h2><p>Un <b>día de alta mortalidad</b> es aquel cuyo exceso de defunciones sobre lo esperado está en el
-cuarto superior de los días de verano de 2015–2019. Por definición, en un verano normal lo es aproximadamente 1 de cada 4–5 días
-(probabilidad habitual 20–25%). Un 50% significa el doble de lo habitual; un 70%, unas tres veces.</p>
+cuarto superior de los días de 2015–2019 de la misma época del año. Por definición, lo es aproximadamente 1 de cada 4–5 días; la
+probabilidad habitual en cada época aparece junto al título. Un 50% significa más o menos el doble de lo habitual.</p>
 <h2>¿Funciona?</h2><p>Se evaluó con predicciones archivadas de los veranos 2023–2026, emitidas 1–3 días antes, en las tres provincias
 vascas (área bajo la curva ROC {auc}; entre paréntesis, la climatología). Cuando el boletín dio una probabilidad dada, ¿con qué frecuencia
 ocurrió un día de alta mortalidad?</p>
 <table><tr><th>Probabilidad dada</th><th>Predicciones</th><th>Media</th><th>Frecuencia observada (IC 95%)</th></tr>{rows}</table>
-<p>Las probabilidades de 60% o más son poco frecuentes y han acertado en torno a dos de cada tres veces. El boletín acierta mejor la
-ventana de riesgo que el día exacto, y tiende a infraestimar la magnitud de las olas de calor más intensas.</p>
+<p>Las probabilidades del modelo eran demasiado extremas; las que se muestran están corregidas con esos veranos (en la tabla, cada verano
+se corrigió con los otros tres). De junio a septiembre, el boletín acierta mejor la ventana de riesgo que el día exacto, y tiende a
+infraestimar la magnitud de las olas de calor más intensas.</p>
+<p><b>Fuera de esos meses no se ha evaluado con pronósticos.</b> El modelo está ajustado con todos los días del año e incluye el efecto
+del frío, pero no la gripe ni otras epidemias de invierno; el nivel reciente de mortalidad lo recoge solo en parte.</p>
 <h2>Zonas de aviso</h2><p>Para cada zona de aviso de AEMET se muestra la probabilidad de superar el umbral oficial del Plan Nacional y un
 umbral de <b>prealerta</b>: la temperatura máxima de la zona a partir de la cual el riesgo de muerte de la provincia es un 20% mayor
 que en un día de temperatura óptima (estimado con 2015–2019 y comprobado con 2023–2026).</p>
 <h2>Limitaciones</h2><p>Es un prototipo de investigación: no sustituye a los avisos oficiales. Las defunciones recientes de MoMo son
-provisionales; la temperatura de los últimos días se estima con la propia predicción. El modelo no incluye epidemias, contaminación
-ni cambios en los servicios.</p>
+provisionales; la temperatura de los últimos días se estima con las primeras horas de cada predicción. El modelo no incluye epidemias,
+contaminación ni cambios en los servicios. El número de defunciones asociadas al frío es menos seguro que el del calor.</p>
 <h2>Fuentes y licencias</h2><p>{T['es']['credits']}</p>"""
     else:
         body = f"""
-<h2>What this is</h2><p>Every morning from May to September this bulletin combines the European Centre's ensemble forecast (ECMWF,
+<h2>What this is</h2><p>Every morning this bulletin combines the European Centre's ensemble forecast (ECMWF,
 50 weather scenarios) with a statistical model of the relationship between temperature and daily mortality in each province (two-stage
 distributed lag non-linear model, fitted to MoMo deaths of {years}). For each of the next 10 days it gives the forecast maximum
 temperature where people live, the predicted number of deaths (all causes) against MoMo's expected number, and the
 <b>probability of a high-mortality day</b>.</p>
 <h2>How to read the probability</h2><p>A <b>high-mortality day</b> is a day whose excess deaths over the expected number are in the top
-quarter of 2015–2019 summer days. By definition about one summer day in four or five qualifies (usual probability 20–25%). A 50%
-means twice the usual rate; 70%, about three times.</p>
+quarter of the days of 2015–2019 at the same time of the year. By definition about one day in four or five qualifies; the usual
+probability is shown beside the title. A 50% means about twice the usual rate.</p>
 <h2>Does it work?</h2><p>It was evaluated on archived forecasts for the summers of 2023–2026, issued 1–3 days ahead, in the three
 Basque provinces (area under the ROC curve {auc}; climatology in brackets). When the bulletin gave a probability, how often did a
 high-mortality day follow?</p>
 <table><tr><th>Probability given</th><th>Forecasts</th><th>Mean</th><th>Observed frequency (95% CI)</th></tr>{rows}</table>
-<p>Probabilities of 60% or more are rare and were right about two times in three. The bulletin locates the window of risk better than
-the exact day, and tends to underestimate the size of the most intense heat waves.</p>
+<p>The model's own probabilities were too extreme; those shown are corrected with these summers (in the table, each summer was corrected
+with the other three). From June to September, the bulletin locates the window of risk better than the exact day, and tends to underestimate
+the size of the most intense heat waves.</p>
+<p><b>Outside those months it has not been evaluated with weather forecasts.</b> The model is fitted to every day of the year and includes
+the effect of cold, but not influenza or other winter epidemics; the recent level of mortality only partly reflects them.</p>
 <h2>Alert zones</h2><p>For each AEMET alert zone the bulletin gives the probability of exceeding the official threshold of the national
 plan and a <b>pre-alert</b> threshold: the zone maximum temperature from which the province's risk of death is 20% higher than on a day
 at the optimum temperature (chosen on 2015–2019, tested on 2023–2026).</p>
 <h2>Limitations</h2><p>A research prototype; it does not replace official warnings. Recent MoMo deaths are provisional; the temperature
-of the last days is estimated from the forecast itself. The model does not include epidemics, pollution or changes in services.</p>
+of the last days is estimated from the first hours of each forecast. The model does not include epidemics, pollution or changes in
+services. The number of deaths associated with cold is less certain than the number associated with heat.</p>
 <h2>Sources and licences</h2><p>{T['en']['credits']}</p>"""
     t = T[lang]
     return (f"<!doctype html><html lang='{lang}'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"

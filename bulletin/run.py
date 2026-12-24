@@ -17,9 +17,10 @@ import pandas as pd
 
 from . import ens as E
 from . import momo as M
+from . import season as Z
 from . import site as S
 from .bundle import Bundle
-from .model import compute
+from .model import RATIO_WINDOW, compute
 
 log = logging.getLogger("bulletin")
 
@@ -37,7 +38,7 @@ def base_rates(bundle) -> dict:
 
 def load_temps(bundle, state: Path) -> pd.DataFrame:
     """Best estimate of each past day: ERA5-Land (bundle) where available, else the shortest-lead forecast."""
-    h = bundle.history[["prov", "date", "tmean", "tmax"]].assign(lead=0)
+    h = bundle.history[["prov", "date", "tmean", "tmax"]].dropna(subset=["tmean"]).assign(lead=0)
     f = state / "temps.csv"
     if f.exists():
         s = pd.read_csv(f, parse_dates=["date"])
@@ -45,9 +46,19 @@ def load_temps(bundle, state: Path) -> pd.DataFrame:
     return h.sort_values("lead").drop_duplicates(["prov", "date"], keep="first").sort_values(["prov", "date"])
 
 
-def save_temps(ens: pd.DataFrame, state: Path, keep_days: int = 120) -> None:
+def missing_days(temps: pd.DataFrame, run: pd.Timestamp, bundle) -> list[pd.Timestamp]:
+    """Days up to the run that the forecast needs (delays of the days used to set the recent level) and have no temperature."""
+    need = pd.date_range(run - pd.Timedelta(days=RATIO_WINDOW + bundle.L), run)
+    have = temps.dropna(subset=["tmean"])
+    ok = set.intersection(*[set(have.loc[have["prov"] == p, "date"]) for p in bundle.provs])
+    return [d for d in need if d not in ok]
+
+
+def save_temps(ens: pd.DataFrame, state: Path, keep_days: int = 120, past: pd.DataFrame | None = None) -> None:
     """Store the ensemble-mean forecasts of leads 1-3 as the best estimate of those days (used as lags later)."""
     m = ens[ens["lead"] <= 3].groupby(["prov", "date", "lead"], as_index=False)[["tmean", "tmax"]].mean()
+    if past is not None and len(past):
+        m = pd.concat([past[["prov", "date", "lead", "tmean", "tmax"]], m], ignore_index=True)
     f = state / "temps.csv"
     if f.exists():
         old = pd.read_csv(f, parse_dates=["date"])
@@ -129,20 +140,34 @@ def main(argv=None) -> int:
     ens = E.bias_correct(E.aggregate(raw, run, bundle), bundle)
     log.info("ensemble %s: %d members, provinces %s", run.date(), ens["member"].nunique(), sorted(ens["prov"].unique()))
     cache = state / "momo.csv"
+    full = None
     deaths = pd.DataFrame(columns=["prov", "date", "deaths", "base"])
     if not a.skip_momo:
         try:
             f = M.download(Path(tempfile.mkdtemp(prefix="momo_")))
-            deaths = M.update_cache(M.parse(f, bundle), cache)
+            full = M.parse(f, bundle)
+            deaths = M.update_cache(full, cache)
         except Exception as e:  # noqa: BLE001
             log.warning("MoMo unavailable today (%s); using the cached copy", e)
     if not len(deaths) and cache.exists():
         deaths = pd.read_csv(cache, parse_dates=["date"])
     hist = bundle.history[["prov", "date", "deaths", "base"]]
     deaths = pd.concat([hist[~hist.set_index(["prov", "date"]).index.isin(deaths.set_index(["prov", "date"]).index)], deaths])
-    temps = load_temps(bundle, state)
-    b, z, info = compute(bundle, run, ens, temps, deaths, rng)
-    save_temps(ens, state)
+    temps, past = load_temps(bundle, state), None
+    gap = missing_days(temps, run, bundle)
+    if gap:
+        log.info("%d recent days without temperature: looking for them in the archives", len(gap))
+        tmp = Path(tempfile.mkdtemp(prefix="past_"))
+        try:
+            past = E.backfill(gap, tmp, bundle)
+            temps = pd.concat([past, temps], ignore_index=True).sort_values("lead", kind="stable").drop_duplicates(["prov", "date"], keep="first")
+        except Exception as e:  # noqa: BLE001
+            log.warning("past temperatures not available (%s): the last known value is used", e)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+    season = Z.load(full, bundle, base_rates(bundle), state / "thresholds.csv")
+    b, z, info = compute(bundle, run, ens, temps, deaths, rng, season=season)
+    save_temps(ens, state, past=past)
     write_site(out, bundle, b, z, info, f"{run:%Y-%m-%d}", demo=False)
     log.info("bulletin %s written to %s", run.date(), out)
     return 0

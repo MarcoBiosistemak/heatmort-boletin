@@ -35,6 +35,8 @@ class Bundle:
         self.bias = pd.read_csv(bf) if bf.exists() else pd.DataFrame(columns=["prov", "lead", "month", "tmean", "tmax"])
         self.history = pd.read_csv(self.path / "history.csv", parse_dates=["date"])
         ef = self.path / "evaluation.json"
+        cf = self.path / "calibration.json"
+        self.calibration = json.loads(cf.read_text(encoding="utf-8")) if cf.exists() else {}
         self.evaluation = json.loads(ef.read_text(encoding="utf-8")) if ef.exists() else {}
 
     # ------------------------------------------------------------------------------------------------ model terms
@@ -50,6 +52,20 @@ class Bundle:
         """Draws of the heat log relative risk vs the MMT at temperatures x: (n_draws, len(x))."""
         lp = self.lp[p]
         return np.stack([np.interp(x, self.grid, lp[k]) for k in range(lp.shape[0])])
+
+    def cum_lp(self, p: int, x: np.ndarray) -> np.ndarray:
+        """Log relative risk, added up over all the delays, of a day at temperature x against the optimum temperature."""
+        g = self.C[p] + self.G[p].sum(axis=0)
+        return np.interp(x, self.grid, g) - np.interp(float(self.prov.loc[p, "mmt"]), self.grid, g)
+
+    def corrected(self, prob: float, lead: int) -> float:
+        """Probability corrected with the past summers (the raw ones are too extreme); unchanged without calibration.json."""
+        c = self.calibration
+        if not c or not np.isfinite(prob):
+            return prob
+        q = min(max(prob, 0.0025), 0.9975)
+        a, b = np.interp(lead, c["leads"], c["a"]), np.interp(lead, c["leads"], c["b"])
+        return float(1 / (1 + np.exp(-(a + b * np.log(q / (1 - q))))))
 
     def base(self, p: int, dates: pd.DatetimeIndex, col: str) -> np.ndarray:
         return self.baseline[p][col].reindex(dates).to_numpy(float)

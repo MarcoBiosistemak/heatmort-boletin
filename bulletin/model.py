@@ -4,7 +4,7 @@ For province p, issue date t and lead h (target day d = t + h), for every ensemb
   lag temperatures x_{d-l}, l = 0..21: forecast (lead h-l) where l < h, otherwise the recent observed/estimated value;
   mu = exp(eta0(d) + C + sum_l G_l(x_{d-l})) * r,   r = observed / predicted deaths over the last 28 days (0.5-2);
   deaths ~ negative binomial(mu, dispersion phi), mixed over members;
-  P(high-mortality day) = P(deaths > expected(d) + q75 of training-summer excess).
+  P(high-mortality day) = P(deaths > expected(d) + q75 of the 2015-2019 excess at that time of the year), corrected with past summers.
 """
 from __future__ import annotations
 
@@ -21,8 +21,11 @@ def _series(df: pd.DataFrame, p: int, col: str, dates: pd.DatetimeIndex) -> np.n
 
 
 def compute(bundle, origin: pd.Timestamp, ens: pd.DataFrame, temps: pd.DataFrame, deaths: pd.DataFrame,
-            rng: np.random.Generator, skip_days: int = 3, observed_after: pd.DataFrame | None = None) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
-    """temps: prov, date, tmean, tmax (observed or best estimate up to the origin); deaths: prov, date, deaths, base."""
+            rng: np.random.Generator, skip_days: int = 3, observed_after: pd.DataFrame | None = None,
+            season: pd.DataFrame | None = None) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
+    """temps: prov, date, tmean, tmax (observed or best estimate up to the origin); deaths: prov, date, deaths, base.
+    season: threshold and usual rate of a high-mortality day by province and month (bulletin.season); default: the bundle's."""
+    st = {} if season is None else {(int(r.prov), int(r.month)): (float(r.thr), float(r.rate)) for r in season.itertuples()}
     origin = pd.Timestamp(origin).normalize()
     L, H = bundle.L, bundle.max_lead
     leads = list(range(1, H + 1))
@@ -65,11 +68,12 @@ def compute(bundle, origin: pd.Timestamp, ens: pd.DataFrame, temps: pd.DataFrame
              for v in ("tmean", "tmax")}
         xs_obs = xf.to_numpy()
         tpos = len(past) - 1
-        thr = float(pr["thr_high"])
+        mmt = float(pr["mmt"])
         phi = float(pr["phi"])
         z = bundle.zones[bundle.zones["prov"] == p] if len(bundle.zones) else pd.DataFrame()
         for h in leads:
             d = origin + pd.Timedelta(days=h)
+            thr, usual = st.get((p, d.month), (float(pr["thr_high"]), np.nan))
             lag = np.empty((len(members), L + 1))
             for l in range(L + 1):
                 if l < h:
@@ -95,26 +99,29 @@ def compute(bundle, origin: pd.Timestamp, ens: pd.DataFrame, temps: pd.DataFrame
             if not np.isfinite(base_d):
                 base_d = bundle.base(p, pd.DatetimeIndex([d]), "mu_clim")[0] * cal
             an = (1 - np.exp(-bundle.heat_lp(p, lag[:, 0]))) * recent
+            cold = np.where(lag[:, 0] < mmt, 1 - np.exp(-np.maximum(bundle.cum_lp(p, lag[:, 0]), 0)), 0.0) * recent
             tm = A["tmax"][good, h - 1]
+            p_raw = float((samp > base_d + thr).mean()) if np.isfinite(thr) else np.nan
+            hastm = bool(np.isfinite(tm).any())
+            q = lambda v, k_: float(np.nanpercentile(v, k_)) if np.isfinite(v).any() else np.nan  # noqa: E731
             obs_d = np.nan
             if observed_after is not None:
                 obs_d = _series(observed_after, p, "deaths", pd.DatetimeIndex([d]))[0]
             rows.append({"origin": origin, "prov": p, "province": pr["name"], "lead": h, "date": d,
-                         "tmax_med": float(np.nanmedian(tm)), "tmax_p10": float(np.nanpercentile(tm, 10)),
-                         "tmax_p90": float(np.nanpercentile(tm, 90)), "tmean_med": float(np.nanmedian(lag[:, 0])),
+                         "tmax_med": q(tm, 50), "tmax_p10": q(tm, 10), "tmax_p90": q(tm, 90), "tmean_med": q(lag[:, 0], 50),
+                         "tmean_p10": q(lag[:, 0], 10), "tmean_p90": q(lag[:, 0], 90),
                          "deaths_mean": float(mus.mean()), "deaths_p10": float(np.percentile(samp, 10)),
                          "deaths_p90": float(np.percentile(samp, 90)), "expected": float(base_d),
-                         "p_high": float((samp > base_d + thr).mean()) if np.isfinite(thr) else np.nan,
-                         "heat_an_med": float(np.median(an)), "heat_an_p90": float(np.percentile(an, 90)),
+                         "p_high": bundle.corrected(p_raw, h), "p_raw": p_raw,
+                         "p_usual": usual, "thr_high": thr, "cold_an_med": float(np.median(cold)), "heat_an_med": float(np.median(an)), "heat_an_p90": float(np.percentile(an, 90)),
                          "deaths_obs": float(obs_d), "members": int(good.sum()), "lags_filled": n_filled})
             for r in z.itertuples():
                 mz = r.a + r.b * tm
                 zr = {"origin": origin, "prov": p, "lead": h, "date": d, "zone_code": int(r.zone_code), "zone_name": r.zone_name,
-                      "tmax_med": float(np.nanmedian(mz)), "tmax_p10": float(np.nanpercentile(mz, 10)),
-                      "tmax_p90": float(np.nanpercentile(mz, 90))}
+                      "tmax_med": q(mz, 50), "tmax_p10": q(mz, 10), "tmax_p90": q(mz, 90)}
                 for kk in ("official", "prealert", "alert"):
                     c = float(getattr(r, kk)) if hasattr(r, kk) else np.nan
                     zr[f"thr_{kk}"] = c
-                    zr[f"p_{kk}"] = float(np.nanmean(1 - norm.cdf((c - mz) / max(float(r.resid_sd), 0.3)))) if np.isfinite(c) else np.nan
+                    zr[f"p_{kk}"] = float(np.nanmean(1 - norm.cdf((c - mz) / max(float(r.resid_sd), 0.3)))) if np.isfinite(c) and hastm else np.nan
                 zrows.append(zr)
     return pd.DataFrame(rows), pd.DataFrame(zrows), info

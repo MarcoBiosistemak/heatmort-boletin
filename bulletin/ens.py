@@ -1,7 +1,7 @@
 """Today's ECMWF ensemble (open data, CC-BY-4.0) -> population-weighted daily values per province and member.
 
-Only two fields are needed: 2-m temperature (6-hourly samples -> daily mean) and the 6-hour maximum 2-m temperature
-(-> daily maximum). The aggregation to local days repeats the one used for the archived (TIGGE) ensembles on which the
+Fields: 2-m temperature (6-hourly samples -> daily mean) and the maximum 2-m temperature (-> daily maximum), which ECMWF
+publishes as the maximum of the last 3 hours (mx2t3) up to 144 h and of the last 6 hours (mx2t6) afterwards. The aggregation to local days repeats the one used for the archived (TIGGE) ensembles on which the
 model was evaluated: leads >= 1, local civil days of the province, days with at least 3 samples.
 """
 from __future__ import annotations
@@ -13,11 +13,18 @@ import numpy as np
 import pandas as pd
 
 log = logging.getLogger("bulletin.ens")
-PARAMS = {"2t": "t2m", "mx2t6": "tmax6"}
+PARAMS = {"2t": "t2m", "mx2t3": "tmax3", "mx2t6": "tmax6"}
+LAST_3H = 144
 
 
 def steps_for(max_lead: int) -> list[int]:
     return list(range(24, 24 * (max_lead + 1) + 1, 6))
+
+
+def requests_for(max_lead: int) -> dict[str, list[int]]:
+    """Steps of each field: the 6-hour windows ending at steps_for(), as two 3-hour windows up to 144 h."""
+    s = steps_for(max_lead)
+    return {"2t": s, "mx2t3": list(range(21, min(s[-1], LAST_3H) + 1, 3)), "mx2t6": [x for x in s if x > LAST_3H]}
 
 
 def download(date: pd.Timestamp | None, folder: Path, max_lead: int, sources=("azure", "aws", "ecmwf"),
@@ -36,17 +43,67 @@ def download(date: pd.Timestamp | None, folder: Path, max_lead: int, sources=("a
             run = run.normalize()
             files = []
             for typ in [t for t in ("pf", "cf") if t in members.split(",") or members == "all"] or ["pf"]:
-                for prm in PARAMS:
+                for prm, st in requests_for(max_lead).items():
+                    if not st:
+                        continue
                     f = folder / f"ens_{run:%Y%m%d}_{typ}_{prm}.grib2"
-                    log.info("downloading %s %s %s from %s (%d steps)", run.date(), typ, prm, src, len(steps))
-                    c.retrieve(date=run.strftime("%Y-%m-%d"), time=0, stream="enfo", type=typ, step=steps, param=prm,
-                               target=str(f))
-                    files.append(f)
+                    log.info("downloading %s %s %s from %s (%d steps)", run.date(), typ, prm, src, len(st))
+                    try:
+                        c.retrieve(date=run.strftime("%Y-%m-%d"), time=0, stream="enfo", type=typ, step=st, param=prm,
+                                   target=str(f))
+                        files.append(f)
+                    except Exception as e:  # noqa: BLE001
+                        if prm == "2t":
+                            raise
+                        log.warning("%s not available from %s (%s): maximum temperature incomplete", prm, src, e)
             return run, files
         except Exception as e:  # noqa: BLE001
             last_err = e
             log.warning("source %s failed: %s", src, e)
     raise RuntimeError(f"could not download the ECMWF ensemble from any source: {last_err}")
+
+
+def backfill(dates: list[pd.Timestamp], folder: Path, bundle, sources=("aws", "azure", "google"), max_failures: int = 5) -> pd.DataFrame:
+    """Daily mean temperature of past days without data (prov, date, tmean, tmax, lead 0), from the first hours (0, 6, 12 and
+    18 UTC) of each day's own 00 UTC forecast, kept in the public cloud archives. Days that cannot be read are left out."""
+    from ecmwf.opendata import Client
+
+    folder.mkdir(parents=True, exist_ok=True)
+    out, failures = [], 0
+    for d in sorted(pd.Timestamp(x).normalize() for x in dates):
+        got = None
+        for src in sources:
+            for stream, typ in (("oper", "fc"), ("enfo", "cf")):
+                f = folder / f"past_{d:%Y%m%d}_{src}_{stream}_2t.grib2"
+                try:
+                    Client(source=src, model="ifs", resol="0p25").retrieve(date=d.strftime("%Y-%m-%d"), time=0, stream=stream, type=typ,
+                                                                           step=[0, 6, 12, 18], param="2t", target=str(f))
+                    r = read([f], bundle)
+                    r = r.groupby("prov")["value"].agg(["mean", "size"])
+                    r = r[r["size"] >= 3]
+                    if len(r):
+                        got = pd.DataFrame({"prov": r.index.astype(int), "date": d, "tmean": r["mean"].to_numpy() - 273.15})
+                        break
+                except Exception as e:  # noqa: BLE001
+                    log.debug("past day %s, %s %s: %s", d.date(), src, stream, e)
+                finally:
+                    f.unlink(missing_ok=True)
+            if got is not None:
+                break
+        if got is None:
+            failures += 1
+            log.warning("past day %s: no temperature found", d.date())
+            if failures >= max_failures and not out:
+                log.warning("past temperatures: giving up after %d days", failures)
+                break
+            continue
+        out.append(got)
+    if not out:
+        return pd.DataFrame(columns=["prov", "date", "tmean", "tmax", "lead"])
+    e = pd.concat(out, ignore_index=True)
+    e["tmean"] -= [bundle.bias_for(int(p), 1, int(m), "tmean") for p, m in zip(e["prov"], e["date"].dt.month)]
+    log.info("past temperatures: %d of %d days recovered", e["date"].nunique(), len(dates))
+    return e.assign(tmax=np.nan, lead=0)
 
 
 def _index(values: np.ndarray, wanted: np.ndarray) -> np.ndarray:
@@ -64,7 +121,7 @@ def read(files: list[Path], bundle) -> pd.DataFrame:
     rows = []
     cache: dict = {}
     for f in files:
-        fparam = next((v for k, v in PARAMS.items() if Path(f).stem.endswith("_" + k)), None)
+        fparam = next((v for k, v in PARAMS.items() if Path(f).stem.endswith("_" + k)), None)      # by file name
         with open(f, "rb") as fh:
             while True:
                 gid = eccodes.codes_grib_new_from_file(fh)
@@ -105,6 +162,11 @@ def read(files: list[Path], bundle) -> pd.DataFrame:
 def aggregate(raw: pd.DataFrame, run: pd.Timestamp, bundle) -> pd.DataFrame:
     """Province x member x local day: tmean (mean of 6-hourly 2t), tmax (max of the 6-h maxima), lead >= 1."""
     out = []
+    three = raw[raw["param"] == "tmax3"]
+    if len(three):                                              # two 3-hour windows -> the 6-hour window that the model was evaluated on
+        k = three.assign(step=(np.ceil(three["step"] / 6) * 6).astype(int)).groupby(["member", "step", "prov"])["value"].agg(["max", "size"])
+        k = k[k["size"] == 2]["max"].rename("value").reset_index().assign(param="tmax6")
+        raw = pd.concat([raw[raw["param"] != "tmax3"], k[raw.columns]], ignore_index=True)
     for p, g in raw.groupby("prov"):
         tz = bundle.prov.loc[int(p), "tz"]
         valid = (pd.Timestamp(run) + pd.to_timedelta(g["step"].to_numpy(), unit="h")).tz_localize("UTC").tz_convert(tz)
