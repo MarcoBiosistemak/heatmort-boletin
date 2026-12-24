@@ -2,7 +2,7 @@ name: Daily bulletin
 
 on:
   schedule:
-    - cron: "40 8 * 5-9 *"        # 08:40 UTC (10:40 in Madrid) every day, May to September
+    - cron: "40 8 * * *"        # 08:40 UTC (10:40 in Madrid) every day, May to September
   workflow_dispatch:
     inputs:
       replay:
