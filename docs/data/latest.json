@@ -1,26 +1,26 @@
 {
- "origin": "2026-12-28",
+ "origin": "2026-12-29",
  "demo": false,
  "status": {
   "1": {
-   "ratio": 0.8439944717161351,
+   "ratio": 0.8907717161632194,
    "lags_filled": 0,
-   "last_temperature": "2026-12-28",
-   "last_deaths": "2026-12-25",
-   "expected_scale": 0.9979416672777316
+   "last_temperature": "2026-12-29",
+   "last_deaths": "2026-12-26",
+   "expected_scale": 0.9919579848053786
   },
   "20": {
-   "ratio": 0.8845436414644702,
+   "ratio": 0.8801380680258017,
    "lags_filled": 0,
-   "last_temperature": "2026-12-28",
-   "last_deaths": "2026-12-25",
-   "expected_scale": 1.0100218576187507
+   "last_temperature": "2026-12-29",
+   "last_deaths": "2026-12-26",
+   "expected_scale": 1.0134970538672057
   },
   "48": {
-   "ratio": 0.9072456317450358,
+   "ratio": 0.9575838996603069,
    "lags_filled": 0,
-   "last_temperature": "2026-12-28",
-   "last_deaths": "2026-12-25",
+   "last_temperature": "2026-12-29",
+   "last_deaths": "2026-12-26",
    "expected_scale": 0.9757714994172917
   }
  },
